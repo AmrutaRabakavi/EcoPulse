@@ -239,18 +239,21 @@ export async function getDepositStatus(req, res) {
  */
 export async function claimWastePoints(req, res) {
   try {
-    const { token, code } = req.body || {};
+    const { token, code, binId } = req.body || {};
 
     if (!token && !code) {
       return res.status(400).json({
         success: false,
-        message: 'QR token or deposit code is required.',
+        message: 'Deposit code or token is required.',
       });
     }
 
-    const query = token
+    const baseQuery = token
       ? { token: token.trim() }
       : { depositCode: code.trim().toUpperCase() };
+
+    const normalizedBinId = binId ? String(binId).trim() : '';
+    const query = normalizedBinId ? { ...baseQuery, binId: normalizedBinId } : baseQuery;
 
     const now = new Date();
 
@@ -274,12 +277,19 @@ export async function claimWastePoints(req, res) {
 
     // If atomic update returned null, find out why to provide a friendly, exact error message
     if (!deposit) {
-      const existing = await WasteDeposit.findOne(query);
+      const existing = await WasteDeposit.findOne(baseQuery);
 
       if (!existing) {
         return res.status(404).json({
           success: false,
           message: 'Invalid code. No corresponding waste deposit found.',
+        });
+      }
+
+      if (normalizedBinId && existing.binId !== normalizedBinId) {
+        return res.status(400).json({
+          success: false,
+          message: `This code was generated at ${existing.binName} (${existing.binId}). Please select the correct dustbin station.`,
         });
       }
 

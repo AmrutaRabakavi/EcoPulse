@@ -7,7 +7,6 @@ import {
   validateChallenge,
 } from '../services/challengeGeneratorService.js';
 import {
-  verifyChallengePhoto,
   parseBase64DataUrl,
 } from '../services/geminiVisionService.js';
 
@@ -279,91 +278,158 @@ export async function completeChallenge(req, res, next) {
 
     const sanitizedNote = String(proofNote || '').trim().slice(0, 300);
 
-    // Run AI Vision verification using Google Gemini
-    const verification = await verifyChallengePhoto({
-      imageBase64: proofImage,
-      challengeTitle: challenge.title,
-      challengeDescription: challenge.description,
-      challengeCategory: challenge.category,
-      proofNote: sanitizedNote,
-    });
-
-    // Case 1: Gemini AI unavailable -> queue for review, award 0 points for now
-    if (verification.unavailable) {
-      challenge.status = 'PENDING_VERIFICATION';
-      challenge.proofImage = proofImage;
-      challenge.proofNote = sanitizedNote;
-      challenge.verificationStatus = 'PENDING_REVIEW';
-      challenge.verificationReason = verification.reason;
-      await challenge.save();
-
-      return res.status(202).json({
-        success: true,
-        pending: true,
-        message: verification.reason,
-        challenge,
-        pointsAwarded: 0,
-      });
-    }
-
-    // Case 2: Photo rejected by AI verification -> keep challenge AVAILABLE so student can retry
-    if (!verification.verified) {
-      challenge.verificationStatus = 'REJECTED';
-      challenge.verificationReason = verification.reason;
-      await challenge.save();
-
-      return res.status(400).json({
-        success: false,
-        verified: false,
-        message: verification.reason,
-        challenge,
-      });
-    }
-
-    // Case 3: Photo verified! Mark COMPLETED and award EcoPoints
-    challenge.status = 'COMPLETED';
-    challenge.completedAt = new Date();
+    // Queue for admin review — EcoPoints are only awarded after an admin approves
+    challenge.status = 'PENDING_VERIFICATION';
     challenge.proofImage = proofImage;
     challenge.proofNote = sanitizedNote;
-    challenge.verificationStatus = 'VERIFIED';
-    challenge.verificationReason = verification.reason;
+    challenge.verificationStatus = 'PENDING_REVIEW';
+    challenge.verificationReason =
+      'Submitted for admin verification. EcoPoints will be credited once approved by an admin.';
+    challenge.verifiedBy = null;
 
     await challenge.save();
 
-    const activity = await Activity.create({
-      studentId,
-      activityType: mapChallengeCategoryToActivityType(
-        challenge.category
-      ),
-      title: challenge.title,
-      description: challenge.description,
-      points: challenge.points,
-      verificationMethod: 'AI_VISION',
-      verified: true,
-      timestamp: new Date(),
-      metadata: {
-        source: 'CHALLENGE',
-        challengeId: challenge._id,
-        challengeCategory: challenge.category,
-        estimatedCO2Reduction:
-          challenge.estimatedCO2Reduction,
-        verificationReason: verification.reason,
-      },
+    return res.status(202).json({
+      success: true,
+      pending: true,
+      pointsAwarded: 0,
+      message:
+        'Photo submitted! An admin will review and credit your EcoPoints shortly.',
+      challenge,
     });
+  } catch (error) {
+    next(error);
+  }
+}
 
-    await User.findByIdAndUpdate(studentId, {
-      $inc: {
-        ecoPoints: challenge.points,
-      },
-    });
+export async function getPendingChallenges(req, res, next) {
+  try {
+    const submissions = await Challenge.find({
+      status: 'PENDING_VERIFICATION',
+    })
+      .populate('studentId', 'fullName email collegeId department')
+      .sort({ updatedAt: -1 });
 
     return res.json({
       success: true,
-      verified: true,
-      message: `Activity photo verified! +${challenge.points} EcoPoints awarded.`,
-      challenge,
-      activity,
-      pointsAwarded: challenge.points,
+      submissions,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function verifyChallengeSubmission(req, res, next) {
+  try {
+    const { id } = req.params;
+    const { action, reason = '' } = req.body || {};
+    const normalizedAction = String(action || '').trim().toUpperCase();
+
+    if (normalizedAction !== 'APPROVE' && normalizedAction !== 'REJECT') {
+      return res.status(400).json({
+        success: false,
+        message: 'action must be either APPROVE or REJECT',
+      });
+    }
+
+    const sanitizedReason = String(reason || '').trim().slice(0, 500);
+
+    if (normalizedAction === 'APPROVE') {
+      const challenge = await Challenge.findOneAndUpdate(
+        { _id: id, status: 'PENDING_VERIFICATION' },
+        {
+          status: 'COMPLETED',
+          verificationStatus: 'VERIFIED',
+          verifiedBy: req.user._id,
+          completedAt: new Date(),
+          verificationReason:
+            sanitizedReason || 'Verified and approved by admin.',
+        },
+        { new: true }
+      );
+
+      if (!challenge) {
+        const existing = await Challenge.findById(id);
+        if (!existing) {
+          return res.status(404).json({
+            success: false,
+            message: 'Challenge submission not found',
+          });
+        }
+        return res.status(409).json({
+          success: false,
+          message: 'This challenge submission has already been reviewed',
+        });
+      }
+
+      const activity = await Activity.create({
+        studentId: challenge.studentId,
+        activityType: mapChallengeCategoryToActivityType(
+          challenge.category
+        ),
+        title: challenge.title,
+        description: challenge.description,
+        points: challenge.points,
+        verificationMethod: 'ADMIN',
+        verified: true,
+        timestamp: new Date(),
+        metadata: {
+          source: 'CHALLENGE',
+          challengeId: challenge._id,
+          challengeCategory: challenge.category,
+          estimatedCO2Reduction: challenge.estimatedCO2Reduction,
+          verifiedBy: req.user._id,
+          verificationReason: challenge.verificationReason,
+        },
+      });
+
+      await User.findByIdAndUpdate(challenge.studentId, {
+        $inc: {
+          ecoPoints: challenge.points,
+        },
+      });
+
+      return res.json({
+        success: true,
+        message: `Challenge approved! +${challenge.points} EcoPoints awarded to student.`,
+        challenge,
+        activity,
+      });
+    }
+
+    // REJECT: reset to AVAILABLE so student sees feedback and can re-upload
+    const rejectedChallenge = await Challenge.findOneAndUpdate(
+      { _id: id, status: 'PENDING_VERIFICATION' },
+      {
+        status: 'AVAILABLE',
+        verificationStatus: 'REJECTED',
+        verifiedBy: req.user._id,
+        proofImage: null,
+        verificationReason:
+          sanitizedReason ||
+          'Photo could not be verified by admin. Please upload a clearer photo of the completed activity.',
+      },
+      { new: true }
+    );
+
+    if (!rejectedChallenge) {
+      const existing = await Challenge.findById(id);
+      if (!existing) {
+        return res.status(404).json({
+          success: false,
+          message: 'Challenge submission not found',
+        });
+      }
+      return res.status(409).json({
+        success: false,
+        message: 'This challenge submission has already been reviewed',
+      });
+    }
+
+    return res.json({
+      success: true,
+      message: 'Submission rejected. Student can upload a new photo.',
+      challenge: rejectedChallenge,
     });
   } catch (error) {
     next(error);

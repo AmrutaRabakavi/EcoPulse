@@ -101,6 +101,12 @@ const challengeSchema = new mongoose.Schema(
       default: '',
     },
 
+    verifiedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: null,
+    },
+
     generatedBy: {
       type: String,
       enum: ['AI', 'FALLBACK'],

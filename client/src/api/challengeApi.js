@@ -22,3 +22,16 @@ export const completeChallenge = async (challengeId, { proofImage, proofNote = '
   );
   return response.data;
 };
+
+export const fetchPendingChallengeSubmissions = async () => {
+  const response = await API.get('/challenges/admin/pending');
+  return response.data;
+};
+
+export const verifyChallengeSubmission = async (challengeId, { action, reason = '' }) => {
+  const response = await API.post(
+    `/challenges/admin/${challengeId}/verify`,
+    { action, reason }
+  );
+  return response.data;
+};

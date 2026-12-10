@@ -8,9 +8,10 @@ import {
   RefreshCw,
   Trash2,
   KeyRound,
+  MapPin,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
-import { claimWastePoints } from '../api/smartBinApi';
+import { claimWastePoints, getCampusBins } from '../api/smartBinApi';
 import { useAuth } from '../context/AuthContext';
 
 const QRScanPage = () => {
@@ -20,11 +21,29 @@ const QRScanPage = () => {
 
   const queryCode = searchParams.get('code') || '';
   const queryToken = searchParams.get('token') || '';
+  const queryBinId = searchParams.get('binId') || '';
 
+  const [bins, setBins] = useState([]);
+  const [selectedBinId, setSelectedBinId] = useState(queryBinId);
   const [inputCode, setInputCode] = useState(queryCode);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState(null);
   const [claimSuccess, setClaimSuccess] = useState(null);
+
+  // Load campus dustbin stations
+  useEffect(() => {
+    const loadBins = async () => {
+      try {
+        const data = await getCampusBins();
+        if (data.success && Array.isArray(data.bins)) {
+          setBins(data.bins);
+        }
+      } catch (err) {
+        console.error('Failed to fetch campus bins:', err);
+      }
+    };
+    loadBins();
+  }, []);
 
   // Auto-fill code if present in URL
   useEffect(() => {
@@ -39,9 +58,14 @@ const QRScanPage = () => {
       return;
     }
 
+    if (!queryToken && !selectedBinId) {
+      setErrorMsg('Please select the dustbin station where you threw the waste.');
+      return;
+    }
+
     const payload = queryToken
       ? { token: queryToken }
-      : { code: tokenOrCode || inputCode };
+      : { code: tokenOrCode || inputCode, binId: selectedBinId };
 
     if (!payload.token && (!payload.code || !payload.code.trim())) {
       setErrorMsg('Please enter a valid station code.');
@@ -152,7 +176,31 @@ const QRScanPage = () => {
           <div className="space-y-4">
             <div>
               <label className="text-xs font-semibold text-slate-700 block mb-1">
-                Station Claim Code
+                Select Dustbin Station *
+              </label>
+              <div className="relative flex items-center">
+                <MapPin className="w-4 h-4 text-emerald-600 absolute left-3.5 pointer-events-none" />
+                <select
+                  value={selectedBinId}
+                  onChange={(e) => {
+                    setSelectedBinId(e.target.value);
+                    setErrorMsg(null);
+                  }}
+                  className="w-full bg-slate-50 border border-slate-300 text-slate-900 text-sm font-semibold rounded-xl py-3 pl-10 pr-4 focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                >
+                  <option value="">-- Select which dustbin you threw waste into --</option>
+                  {bins.map((b) => (
+                    <option key={b.binId} value={b.binId}>
+                      {b.buildingName ? `${b.buildingName} — ${b.name} (${b.binId})` : `${b.name} (${b.binId})`}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label className="text-xs font-semibold text-slate-700 block mb-1">
+                Station Claim Code *
               </label>
               <div className="relative">
                 <input
@@ -170,10 +218,10 @@ const QRScanPage = () => {
             </div>
 
             <button
-              disabled={loading || !inputCode.trim()}
+              disabled={loading || !inputCode.trim() || (!queryToken && !selectedBinId)}
               onClick={() => handleClaim(inputCode)}
               className={`w-full py-3.5 px-6 font-bold text-sm rounded-xl transition flex items-center justify-center space-x-2 ${
-                loading || !inputCode.trim()
+                loading || !inputCode.trim() || (!queryToken && !selectedBinId)
                   ? 'bg-slate-100 text-slate-400 cursor-not-allowed'
                   : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-md active:scale-95'
               }`}

@@ -17,6 +17,8 @@ import {
   ChevronDown,
   ShieldCheck,
   Lock,
+  Camera,
+  Clock,
 } from 'lucide-react';
 import {
   fetchInitiatives,
@@ -26,6 +28,10 @@ import {
   deleteInitiative,
   verifyInitiativeCompletion,
 } from '../api/initiativeApi';
+import {
+  fetchPendingChallengeSubmissions,
+  verifyChallengeSubmission,
+} from '../api/challengeApi';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -695,6 +701,13 @@ const AdminInitiativesPage = () => {
   const [verifyTarget, setVerifyTarget] = useState(null);
   const [verifying, setVerifying] = useState(false);
 
+  // Admin tab & daily challenge photo submissions
+  const [activeTab, setActiveTab] = useState('initiatives');
+  const [pendingChallenges, setPendingChallenges] = useState([]);
+  const [challengesLoading, setChallengesLoading] = useState(false);
+  const [challengeActionId, setChallengeActionId] = useState(null);
+  const [rejectReasons, setRejectReasons] = useState({});
+
   // Feedback
   const [successMsg, setSuccessMsg] = useState(null);
   const [apiError, setApiError] = useState(null);
@@ -716,9 +729,29 @@ const AdminInitiativesPage = () => {
     }
   }, [categoryFilter, statusFilter]);
 
+  const loadPendingChallenges = useCallback(async () => {
+    setChallengesLoading(true);
+    try {
+      const data = await fetchPendingChallengeSubmissions();
+      setPendingChallenges(data.submissions || []);
+    } catch (err) {
+      setApiError(
+        err.response?.data?.message ||
+          err.message ||
+          'Failed to load pending challenge submissions'
+      );
+    } finally {
+      setChallengesLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     loadInitiatives();
   }, [loadInitiatives]);
+
+  useEffect(() => {
+    loadPendingChallenges();
+  }, [loadPendingChallenges]);
 
   // Auto-dismiss success messages
   useEffect(() => {
@@ -819,6 +852,38 @@ const AdminInitiativesPage = () => {
     }
   };
 
+  const handleChallengeDecision = async (challengeId, action) => {
+    setChallengeActionId(challengeId);
+    setApiError(null);
+    try {
+      const reason = rejectReasons[challengeId] || '';
+      const res = await verifyChallengeSubmission(challengeId, {
+        action,
+        reason,
+      });
+      setSuccessMsg(
+        res.message ||
+          (action === 'APPROVE'
+            ? 'Challenge approved and EcoPoints awarded!'
+            : 'Challenge photo rejected.')
+      );
+      setRejectReasons((prev) => {
+        const next = { ...prev };
+        delete next[challengeId];
+        return next;
+      });
+      await loadPendingChallenges();
+    } catch (err) {
+      setApiError(
+        err.response?.data?.message ||
+          err.message ||
+          'Failed to process challenge verification'
+      );
+    } finally {
+      setChallengeActionId(null);
+    }
+  };
+
   // ── Render ──────────────────────────────────────────────────────────────
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
@@ -829,22 +894,63 @@ const AdminInitiativesPage = () => {
             <div className="p-2 bg-emerald-100 rounded-xl">
               <Leaf className="w-5 h-5 text-emerald-600" />
             </div>
-            Manage Initiatives
+            Admin Verification &amp; Initiatives
           </h1>
           <p className="text-sm text-slate-500 mt-1">
-            Create, edit, and manage campus sustainability initiatives
+            Manage campus sustainability initiatives and verify student daily challenge photos
           </p>
         </div>
+        {activeTab === 'initiatives' ? (
+          <button
+            onClick={() => {
+              setEditTarget(null);
+              setApiError(null);
+              setFormOpen(true);
+            }}
+            className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-sm transition"
+          >
+            <Plus className="w-4 h-4" />
+            Create Initiative
+          </button>
+        ) : (
+          <button
+            onClick={loadPendingChallenges}
+            disabled={challengesLoading}
+            className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl shadow-sm transition"
+          >
+            <RefreshCw className={`w-4 h-4 ${challengesLoading ? 'animate-spin' : ''}`} />
+            Refresh Submissions
+          </button>
+        )}
+      </div>
+
+      {/* Section Tabs */}
+      <div className="flex items-center gap-2 border-b border-slate-200 mb-6">
         <button
-          onClick={() => {
-            setEditTarget(null);
-            setApiError(null);
-            setFormOpen(true);
-          }}
-          className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-sm transition"
+          onClick={() => setActiveTab('initiatives')}
+          className={`px-4 py-2.5 text-sm font-bold border-b-2 transition ${
+            activeTab === 'initiatives'
+              ? 'border-emerald-600 text-emerald-700'
+              : 'border-transparent text-slate-500 hover:text-slate-700'
+          }`}
         >
-          <Plus className="w-4 h-4" />
-          Create Initiative
+          Campus Initiatives
+        </button>
+        <button
+          onClick={() => setActiveTab('challenges')}
+          className={`inline-flex items-center gap-2 px-4 py-2.5 text-sm font-bold border-b-2 transition ${
+            activeTab === 'challenges'
+              ? 'border-emerald-600 text-emerald-700'
+              : 'border-transparent text-slate-500 hover:text-slate-700'
+          }`}
+        >
+          <Camera className="w-4 h-4" />
+          <span>Challenge Photos</span>
+          {pendingChallenges.length > 0 && (
+            <span className="px-2 py-0.5 text-xs font-extrabold bg-amber-100 text-amber-800 rounded-full">
+              {pendingChallenges.length}
+            </span>
+          )}
         </button>
       </div>
 
@@ -870,6 +976,129 @@ const AdminInitiativesPage = () => {
         </div>
       )}
 
+      {activeTab === 'challenges' ? (
+        <section className="space-y-4">
+          {challengesLoading ? (
+            <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center">
+              <RefreshCw className="w-6 h-6 text-emerald-600 animate-spin mx-auto mb-2" />
+              <p className="text-sm text-slate-500">Loading pending challenge photos...</p>
+            </div>
+          ) : pendingChallenges.length === 0 ? (
+            <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center space-y-2">
+              <ShieldCheck className="w-10 h-10 text-emerald-500 mx-auto" />
+              <h2 className="text-base font-bold text-slate-800">
+                All Caught Up!
+              </h2>
+              <p className="text-sm text-slate-500">
+                No student daily challenge photos are waiting for verification right now.
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              {pendingChallenges.map((sub) => {
+                const isBusy = challengeActionId === sub._id;
+                const student = sub.studentId || {};
+                return (
+                  <div
+                    key={sub._id}
+                    className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col"
+                  >
+                    <div className="p-5 border-b border-slate-100 flex items-start justify-between gap-3">
+                      <div>
+                        <div className="flex items-center gap-2 mb-1">
+                          <span className="px-2.5 py-0.5 bg-amber-100 text-amber-800 text-[11px] font-bold rounded-full inline-flex items-center gap-1">
+                            <Clock className="w-3 h-3" />
+                            Pending Review
+                          </span>
+                          <span className="px-2.5 py-0.5 bg-emerald-100 text-emerald-800 text-[11px] font-bold rounded-full">
+                            +{sub.points} EcoPoints
+                          </span>
+                          <span className="text-[11px] font-semibold text-slate-400 uppercase">
+                            {sub.category}
+                          </span>
+                        </div>
+                        <h3 className="text-base font-bold text-slate-900">
+                          {sub.title}
+                        </h3>
+                        <p className="text-xs text-slate-500 mt-0.5">
+                          Submitted by{' '}
+                          <span className="font-semibold text-slate-700">
+                            {student.fullName || 'Student'}
+                          </span>
+                          {student.collegeId ? ` (${student.collegeId})` : ''}
+                          {student.department ? ` • ${student.department}` : ''}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="p-5 space-y-4 flex-1 flex flex-col justify-between">
+                      <div className="space-y-3">
+                        {sub.proofImage ? (
+                          <img
+                            src={sub.proofImage}
+                            alt={`Proof from ${student.fullName || 'student'}`}
+                            className="w-full h-64 object-cover rounded-xl border border-slate-200 bg-slate-50"
+                          />
+                        ) : (
+                          <div className="w-full h-40 rounded-xl border border-dashed border-slate-200 flex items-center justify-center text-xs text-slate-400">
+                            No image attached
+                          </div>
+                        )}
+
+                        {sub.proofNote && (
+                          <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 text-xs text-slate-700">
+                            <span className="font-bold text-slate-800">Student note: </span>
+                            {sub.proofNote}
+                          </div>
+                        )}
+
+                        <div>
+                          <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                            Admin Note / Rejection Reason (optional)
+                          </label>
+                          <input
+                            type="text"
+                            maxLength={300}
+                            value={rejectReasons[sub._id] || ''}
+                            onChange={(e) =>
+                              setRejectReasons((prev) => ({
+                                ...prev,
+                                [sub._id]: e.target.value,
+                              }))
+                            }
+                            placeholder="e.g., Photo clearly shows activity / Please upload a clearer photo"
+                            className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-200 focus:border-emerald-400"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-3 pt-2">
+                        <button
+                          onClick={() => handleChallengeDecision(sub._id, 'APPROVE')}
+                          disabled={isBusy}
+                          className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-sm transition disabled:opacity-50"
+                        >
+                          <CheckCircle2 className="w-4 h-4" />
+                          <span>Approve (+{sub.points} pts)</span>
+                        </button>
+                        <button
+                          onClick={() => handleChallengeDecision(sub._id, 'REJECT')}
+                          disabled={isBusy}
+                          className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-xl transition disabled:opacity-50"
+                        >
+                          <X className="w-4 h-4" />
+                          <span>Reject</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      ) : (
+        <>
       {/* Filters */}
       <div className="flex flex-wrap items-center gap-3 mb-6">
         <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-500">
@@ -1074,6 +1303,8 @@ const AdminInitiativesPage = () => {
         initiative={verifyTarget}
         verifying={verifying}
       />
+        </>
+      )}
     </div>
   );
 };

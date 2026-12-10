@@ -188,13 +188,13 @@ function ChallengesPage() {
         <div>
           <div className="inline-flex items-center space-x-1.5 px-3 py-1 bg-indigo-100 text-indigo-800 rounded-full text-xs font-bold mb-2">
             <Sparkles className="w-3.5 h-3.5 text-indigo-600" />
-            <span>AI-Verified Daily Eco-Action</span>
+            <span>Admin-Verified Daily Eco-Action</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900">
             Today&apos;s Sustainability Challenge
           </h1>
           <p className="text-sm text-slate-600 mt-1">
-            Complete today&apos;s green action and upload a photo as proof for AI verification to earn EcoPoints.
+            Complete today&apos;s green action and upload a photo as proof. An admin will verify your submission before EcoPoints are awarded.
           </p>
         </div>
       </div>
@@ -262,7 +262,7 @@ function ChallengesPage() {
               <span>Photo Submitted &mdash; Pending Review</span>
             </div>
             <p className="text-xs text-amber-700">
-              {challenge.verificationReason || 'Your activity photo has been saved and queued for verification before points are credited.'}
+              {challenge.verificationReason || 'Your activity photo has been saved and is awaiting admin verification. EcoPoints will be credited once approved.'}
             </p>
             {challenge.proofImage && (
               <img
@@ -274,6 +274,16 @@ function ChallengesPage() {
           </div>
         ) : (
           <form onSubmit={handleSubmitProof} className="pt-4 border-t border-slate-100 space-y-4">
+            {challenge.verificationStatus === 'REJECTED' && challenge.verificationReason && (
+              <div className="p-3.5 bg-rose-50 border border-rose-200 text-rose-700 text-xs rounded-2xl flex items-start space-x-2">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                <div>
+                  <span className="font-bold">Previous photo rejected by admin: </span>
+                  <span>{challenge.verificationReason}</span>
+                </div>
+              </div>
+            )}
+
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-2">
                 Upload Activity Photo Proof *
@@ -286,7 +296,7 @@ function ChallengesPage() {
                     Click to take or upload a photo of your activity
                   </span>
                   <span className="text-[11px] text-slate-400 mt-1">
-                    JPG, PNG or WEBP &bull; Verified automatically by EcoPulse AI
+                    JPG, PNG or WEBP &bull; Reviewed by an EcoPulse Admin
                   </span>
                   <input
                     type="file"
@@ -345,8 +355,8 @@ function ChallengesPage() {
               )}
               <span>
                 {completing
-                  ? 'Verifying Photo with AI...'
-                  : 'Upload Proof & Claim EcoPoints'}
+                  ? 'Submitting Photo...'
+                  : 'Submit Photo for Admin Review'}
               </span>
             </button>
           </form>

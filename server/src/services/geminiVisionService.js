@@ -12,14 +12,14 @@ const REQUEST_TIMEOUT_MS = 25000;
  */
 export function parseBase64DataUrl(dataUrl) {
   if (typeof dataUrl !== 'string') return null;
-  const match = dataUrl.match(/^data:(image\/(?:jpeg|jpg|png|webp));base64,([A-Za-z0-9+/=]+)$/i);
+  const match = dataUrl.match(/^data:(image\/[a-z0-9.+-]+);base64,([A-Za-z0-9+/=\s]+)$/i);
   if (!match) return null;
 
   const mimeType = match[1].toLowerCase() === 'image/jpg' ? 'image/jpeg' : match[1].toLowerCase();
-  const data = match[2];
+  const data = match[2].replace(/\s+/g, '');
 
-  // Cap raw base64 length (~4MB decoded)
-  if (data.length > 5_500_000) {
+  // Cap raw base64 length (~4.5MB decoded)
+  if (data.length > 6_000_000) {
     return null;
   }
 
