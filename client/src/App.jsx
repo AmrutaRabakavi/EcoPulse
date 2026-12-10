@@ -43,6 +43,7 @@ function App() {
     </ProtectedRoute>
   }
 />
+              <Route path="/claim-code" element={<QRScanPage />} />
               <Route path="/qr-scan" element={<QRScanPage />} />
               <Route path="/smart-bin" element={<SmartBinKioskPage />} />
               <Route path="/campus-3d" element={<Campus3DPage />} />

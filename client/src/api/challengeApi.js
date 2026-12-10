@@ -15,9 +15,10 @@ export const fetchChallengeHistory = async () => {
   return response.data;
 };
 
-export const completeChallenge = async (challengeId) => {
+export const completeChallenge = async (challengeId, { proofImage, proofNote = '' }) => {
   const response = await API.post(
-    `/challenges/${challengeId}/complete`
+    `/challenges/${challengeId}/complete`,
+    { proofImage, proofNote }
   );
   return response.data;
 };

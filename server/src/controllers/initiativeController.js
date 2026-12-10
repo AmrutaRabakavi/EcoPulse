@@ -383,18 +383,42 @@ export async function createInitiative(req, res, next) {
       });
     }
 
+    const now = new Date();
+
     // Parse registrationDeadline (optional, defaults to startDate if not given)
     let parsedRegistrationDeadline = null;
     if (registrationDeadline) {
       const parsedDeadline = new Date(registrationDeadline);
-      if (!isNaN(parsedDeadline.getTime())) {
-        if (parsedDeadline.getTime() > parsedEndDate.getTime()) {
-          return res.status(400).json({
-            success: false,
-            message: 'Joining deadline cannot be later than the event end date',
-          });
-        }
-        parsedRegistrationDeadline = parsedDeadline;
+      if (isNaN(parsedDeadline.getTime())) {
+        return res.status(400).json({
+          success: false,
+          message: 'Invalid registration deadline format',
+        });
+      }
+
+      // Joining deadline cannot be in the past
+      if (parsedDeadline.getTime() < now.getTime()) {
+        return res.status(400).json({
+          success: false,
+          message: 'Last date to join cannot be earlier than today (the present date)',
+        });
+      }
+
+      if (parsedDeadline.getTime() > parsedEndDate.getTime()) {
+        return res.status(400).json({
+          success: false,
+          message: 'Joining deadline cannot be later than the event end date',
+        });
+      }
+      parsedRegistrationDeadline = parsedDeadline;
+    } else {
+      // If registration deadline is omitted, it defaults to startDate:
+      // Verify start date itself is not in the past for new initiatives
+      if (parsedStartDate.getTime() < now.getTime()) {
+        return res.status(400).json({
+          success: false,
+          message: 'Initiative start date / joining date cannot be in the past',
+        });
       }
     }
 
@@ -557,9 +581,25 @@ export async function updateInitiative(req, res, next) {
         initiative.registrationDeadline = null;
       } else {
         const parsed = new Date(req.body.registrationDeadline);
-        if (!isNaN(parsed.getTime())) {
-          initiative.registrationDeadline = parsed;
+        if (isNaN(parsed.getTime())) {
+          return res.status(400).json({
+            success: false,
+            message: 'Invalid registration deadline format',
+          });
         }
+        if (parsed.getTime() < Date.now()) {
+          return res.status(400).json({
+            success: false,
+            message: 'Last date to join cannot be earlier than today (the present date)',
+          });
+        }
+        if (parsed.getTime() > new Date(initiative.endDate).getTime()) {
+          return res.status(400).json({
+            success: false,
+            message: 'Joining deadline cannot be later than the event end date',
+          });
+        }
+        initiative.registrationDeadline = parsed;
       }
     }
 

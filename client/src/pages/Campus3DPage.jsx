@@ -6,34 +6,51 @@ import {
   Droplets,
   Sparkles,
   ArrowRight,
+  RotateCcw,
 } from 'lucide-react';
 import RealCampusPhotoView from '../components/digitalTwin/RealCampusPhotoView';
 import { PHOTO_HOTSPOTS } from '../components/digitalTwin/photoHotspotsData';
-import { getBuildingTelemetry } from '../api/smartBinApi';
+import { getBuildingTelemetry, emptyBuildingBin } from '../api/smartBinApi';
+import { useAuth } from '../context/AuthContext';
 
 const Campus3DPage = () => {
+  const { isAuthenticated } = useAuth();
   // Live IoT Smart Bin building telemetry
   const [buildingTelemetry, setBuildingTelemetry] = useState({});
+  const [emptyingId, setEmptyingId] = useState(null);
+
+  const fetchTelemetry = async (isMounted = true) => {
+    try {
+      const data = await getBuildingTelemetry();
+      if (data.success && data.telemetry && isMounted) {
+        setBuildingTelemetry(data.telemetry);
+      }
+    } catch (err) {
+      console.error('Failed to fetch building telemetry:', err);
+    }
+  };
 
   useEffect(() => {
     let isMounted = true;
-    const fetchTelemetry = async () => {
-      try {
-        const data = await getBuildingTelemetry();
-        if (data.success && data.telemetry && isMounted) {
-          setBuildingTelemetry(data.telemetry);
-        }
-      } catch (err) {
-        console.error('Failed to fetch building telemetry:', err);
-      }
-    };
-    fetchTelemetry();
-    const interval = setInterval(fetchTelemetry, 6000);
+    fetchTelemetry(isMounted);
+    const interval = setInterval(() => fetchTelemetry(isMounted), 6000);
     return () => {
       isMounted = false;
       clearInterval(interval);
     };
   }, []);
+
+  const handleEmptyBin = async (buildingId) => {
+    try {
+      setEmptyingId(buildingId);
+      await emptyBuildingBin(buildingId);
+      await fetchTelemetry(true);
+    } catch (err) {
+      console.error('Failed to empty bin:', err);
+    } finally {
+      setEmptyingId(null);
+    }
+  };
 
   // Merge live telemetry into aerial photo hotspots
   const enrichedHotspots = (PHOTO_HOTSPOTS || []).map((spot) => {
@@ -138,6 +155,9 @@ const Campus3DPage = () => {
         hotspots={enrichedHotspots}
         selectedZone={selectedZone}
         onSelectZone={(zone) => setSelectedZone(zone)}
+        onEmptyBin={handleEmptyBin}
+        emptyingId={emptyingId}
+        canEmpty={isAuthenticated}
       />
 
       {/* ── Campus Zones Directory ─────────────────────────────────── */}
@@ -210,17 +230,39 @@ const Campus3DPage = () => {
                   </div>
                 </div>
 
-                {/* Open Bin Button */}
-                <div className="mt-5 pt-3 border-t border-slate-100">
+                {/* Open Bin & Empty Actions */}
+                <div className="mt-5 pt-3 border-t border-slate-100 flex items-center gap-2">
                   <Link
                     to={`/smart-bin?binId=${zone.binId || 'BIN-IT-01'}`}
                     onClick={(e) => e.stopPropagation()}
-                    className="w-full py-2.5 px-3 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold rounded-xl transition shadow flex items-center justify-center space-x-2"
+                    className="flex-1 py-2.5 px-3 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold rounded-xl transition shadow flex items-center justify-center space-x-2"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                     <span>Open Bin</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </Link>
+                  {isAuthenticated && (
+                    <button
+                      disabled={emptyingId === (zone.buildingId || zone.id) || fill === 0}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleEmptyBin(zone.buildingId || zone.id);
+                      }}
+                      className={`py-2.5 px-3 text-xs font-bold rounded-xl border transition flex items-center space-x-1 ${
+                        emptyingId === (zone.buildingId || zone.id) || fill === 0
+                          ? 'bg-slate-50 text-slate-400 border-slate-200 cursor-not-allowed'
+                          : 'bg-amber-50 hover:bg-amber-100 text-amber-700 border-amber-200'
+                      }`}
+                      title="Reset bin fill level to 0%"
+                    >
+                      <RotateCcw
+                        className={`w-3.5 h-3.5 ${
+                          emptyingId === (zone.buildingId || zone.id) ? 'animate-spin' : ''
+                        }`}
+                      />
+                      <span>Empty</span>
+                    </button>
+                  )}
                 </div>
               </div>
             );

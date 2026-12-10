@@ -43,3 +43,5 @@ mongodb-data/
 *.db
 tmp/
 temp/
+
+.vercel

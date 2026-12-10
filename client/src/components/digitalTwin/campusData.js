@@ -79,7 +79,7 @@ export const CAMPUS_ZONES = [
     features: [
       'Commercial Food Waste Composter (Daily Output)',
       'Reusable OZZI Takeout Container System',
-      'IoT Smart Bins with Dynamic QR Claim Displays',
+      'IoT Smart Bins with OLED Claim Code Displays',
     ],
   },
   {

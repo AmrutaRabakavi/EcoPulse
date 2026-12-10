@@ -6,7 +6,7 @@ import {
   LayoutDashboard, 
   Calculator, 
   Sparkles, 
-  QrCode, 
+  KeyRound, 
   Box, 
   LogIn, 
   UserPlus, 
@@ -15,7 +15,6 @@ import {
   Award,
   Users,
   Settings,
-  Trash2,
   MapPin,
 } from 'lucide-react';
 
@@ -30,8 +29,7 @@ const Navbar = () => {
     { to: '/calculator', label: 'Calculator', icon: Calculator },
     { to: '/challenges', label: 'Challenges', icon: Sparkles },
     { to: '/initiatives', label: 'Initiatives', icon: Users },
-    { to: '/smart-bin', label: 'Smart Bin', icon: Trash2 },
-    { to: '/qr-scan', label: 'Scan QR', icon: QrCode },
+    { to: '/claim-code', label: 'Claim Code', icon: KeyRound },
     { to: '/campus-3d', label: 'Campus Map', icon: MapPin },
     // Admin-only link — conditionally included
     ...(user?.role === 'admin'

@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { 
   Sparkles, 
   Calculator, 
-  QrCode, 
+  KeyRound, 
   MapPin,
   Cpu, 
   ShieldCheck, 
@@ -25,7 +25,7 @@ const LandingPage = () => {
           Empowering Students to Build a <span className="text-emerald-600 underline decoration-emerald-300">Greener Campus</span>
         </h1>
         <p className="mt-6 text-lg sm:text-xl text-slate-600 max-w-2xl mx-auto leading-relaxed">
-          Track personal carbon footprints, complete AI-powered daily eco-challenges, verify sustainable deeds at smart dustbin QR stations, and explore your real aerial campus map.
+          Track personal carbon footprints, complete AI-powered daily eco-challenges, verify sustainable deeds at smart dustbin stations, and explore your real aerial campus map.
         </p>
 
         <div className="mt-8 flex flex-wrap justify-center gap-4">
@@ -88,15 +88,15 @@ const LandingPage = () => {
           {/* Card 3 */}
           <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm hover:border-emerald-300 transition">
             <div className="p-3 bg-sky-100 text-sky-700 rounded-xl w-fit mb-4">
-              <QrCode className="w-6 h-6" />
+              <KeyRound className="w-6 h-6" />
             </div>
-            <h3 className="text-lg font-bold text-slate-900">QR-Verified Green Deeds</h3>
+            <h3 className="text-lg font-bold text-slate-900">Code-Verified Green Deeds</h3>
             <p className="text-sm text-slate-600 mt-2">
-              Physical campus stations (water refill stations, solar benches, recycling hubs) reward anti-fraud verified eco-points.
+              Physical campus smart bins display single-use 60-second OLED claim codes to reward anti-fraud verified eco-points.
             </p>
             <div className="mt-4 pt-4 border-t border-slate-100 flex items-center justify-between text-xs">
               <span className="font-medium text-sky-600">Active</span>
-              <Link to="/qr-scan" className="text-slate-500 hover:text-sky-600">View Page →</Link>
+              <Link to="/claim-code" className="text-slate-500 hover:text-sky-600">View Page →</Link>
             </div>
           </div>
 

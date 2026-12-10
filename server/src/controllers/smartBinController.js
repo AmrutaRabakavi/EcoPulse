@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import WasteDeposit from '../models/WasteDeposit.js';
+import BinStatus from '../models/BinStatus.js';
 import User from '../models/User.js';
 import Activity from '../models/Activity.js';
 
@@ -353,22 +354,30 @@ export async function claimWastePoints(req, res) {
 export async function getBuildingTelemetry(req, res) {
   try {
     const telemetry = {};
+    const statuses = await BinStatus.find({}).lean();
+    const emptiedMap = Object.fromEntries(
+      statuses.map((s) => [s.buildingId, s.lastEmptiedAt])
+    );
 
     for (const bin of CAMPUS_BINS) {
-      // Find deposits corresponding to this building
-      const depositsCount = await WasteDeposit.countDocuments({
-        buildingId: bin.buildingId,
+      const lastEmptiedAt = emptiedMap[bin.buildingId] || null;
+
+      // Count deposits since last emptying (or all deposits if never emptied)
+      const depositFilter = lastEmptiedAt
+        ? { buildingId: bin.buildingId, createdAt: { $gt: lastEmptiedAt } }
+        : { buildingId: bin.buildingId };
+
+      const depositsCount = await WasteDeposit.countDocuments(depositFilter);
+
+      const recentDeposit = await WasteDeposit.findOne(depositFilter).sort({
+        createdAt: -1,
       });
 
-      const recentDeposit = await WasteDeposit.findOne({
-        buildingId: bin.buildingId,
-      }).sort({ createdAt: -1 });
-
-      // Dynamic fill calculation: baseFillPercent + (deposits * 2) capped at 95%
-      const currentFill = Math.min(
-        95,
-        bin.baseFillPercent + Math.min(50, depositsCount * 2)
-      );
+      // Dynamic fill calculation:
+      // If emptied, starts from 0% + 5% per deposit; otherwise baseFillPercent + 2% per deposit
+      const currentFill = lastEmptiedAt
+        ? Math.min(95, depositsCount * 5)
+        : Math.min(95, bin.baseFillPercent + Math.min(50, depositsCount * 2));
 
       telemetry[bin.buildingId] = {
         buildingId: bin.buildingId,
@@ -378,6 +387,7 @@ export async function getBuildingTelemetry(req, res) {
         binCount: bin.binCount || 3,
         fillLevel: currentFill,
         totalDeposits: depositsCount,
+        lastEmptiedAt,
         recentWasteType: recentDeposit ? recentDeposit.wasteType : null,
         binStatus: `${bin.binCount || 3} Smart Bins • ${currentFill}% Fill`,
       };
@@ -392,6 +402,46 @@ export async function getBuildingTelemetry(req, res) {
     return res.status(500).json({
       success: false,
       message: 'Failed to calculate building telemetry.',
+    });
+  }
+}
+
+/**
+ * @desc    Mark a building's smart bins as emptied (resets fill level to 0%)
+ * @route   POST /api/smart-bin/empty/:buildingId
+ * @access  Private (Authenticated user)
+ */
+export async function emptyBuildingBin(req, res) {
+  try {
+    const { buildingId } = req.params;
+    const matchedBin = CAMPUS_BINS.find((b) => b.buildingId === buildingId);
+
+    if (!matchedBin) {
+      return res.status(404).json({
+        success: false,
+        message: 'Building smart bin station not found.',
+      });
+    }
+
+    const now = new Date();
+    await BinStatus.findOneAndUpdate(
+      { buildingId },
+      { $set: { lastEmptiedAt: now } },
+      { upsert: true, new: true }
+    );
+
+    return res.status(200).json({
+      success: true,
+      message: `${matchedBin.buildingName} smart bins emptied (fill level reset to 0%).`,
+      buildingId,
+      fillLevel: 0,
+      lastEmptiedAt: now,
+    });
+  } catch (err) {
+    console.error('Failed to empty smart bin:', err);
+    return res.status(500).json({
+      success: false,
+      message: 'Failed to reset smart bin fill level.',
     });
   }
 }

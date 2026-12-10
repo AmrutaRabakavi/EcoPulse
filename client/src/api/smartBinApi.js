@@ -47,3 +47,12 @@ export const getBuildingTelemetry = async () => {
   return response.data;
 };
 
+/**
+ * Mark a building's smart bins as emptied (resets fill level to 0%)
+ * @param {string} buildingId
+ */
+export const emptyBuildingBin = async (buildingId) => {
+  const response = await API.post(`/smart-bin/empty/${buildingId}`);
+  return response.data;
+};
+

@@ -13,7 +13,7 @@ import {
   AlertCircle,
   RefreshCw,
   Calculator,
-  QrCode,
+  KeyRound,
   Box,
   MapPin,
   ChevronRight,
@@ -550,7 +550,7 @@ const DashboardPage = () => {
                 ))
               ) : (
                 <div className="py-8 text-center text-xs text-slate-400">
-                  No activities recorded yet. Complete challenges or scan campus QR stations.
+                  No activities recorded yet. Complete challenges or claim smart dustbin codes.
                 </div>
               )}
             </div>
@@ -656,16 +656,16 @@ const DashboardPage = () => {
             </Link>
 
             <Link
-              to="/qr-scan"
+              to="/claim-code"
               className="flex items-center justify-between p-3 rounded-2xl border border-slate-200 hover:border-sky-300 hover:bg-sky-50/50 transition group"
             >
               <div className="flex items-center space-x-3">
                 <div className="p-2 bg-sky-100 text-sky-700 rounded-xl">
-                  <QrCode className="w-4 h-4" />
+                  <KeyRound className="w-4 h-4" />
                 </div>
                 <div>
-                  <div className="text-xs font-bold text-slate-900">Campus Eco-Stations</div>
-                  <div className="text-[10px] text-slate-500">Scan QR codes for verification</div>
+                  <div className="text-xs font-bold text-slate-900">Claim Smart Bin Code</div>
+                  <div className="text-[10px] text-slate-500">Enter station code for verification</div>
                 </div>
               </div>
               <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-sky-600 transition" />

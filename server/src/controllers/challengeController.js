@@ -6,6 +6,10 @@ import {
   generateFallbackChallenge,
   validateChallenge,
 } from '../services/challengeGeneratorService.js';
+import {
+  verifyChallengePhoto,
+  parseBase64DataUrl,
+} from '../services/geminiVisionService.js';
 
 function startOfToday() {
   const date = new Date();
@@ -230,6 +234,7 @@ export async function completeChallenge(req, res, next) {
   try {
     const studentId = req.user._id;
     const { id } = req.params;
+    const { proofImage, proofNote = '' } = req.body || {};
 
     const challenge = await Challenge.findOne({
       _id: id,
@@ -246,7 +251,14 @@ export async function completeChallenge(req, res, next) {
     if (challenge.status === 'COMPLETED') {
       return res.status(409).json({
         success: false,
-        message: 'Challenge has already been completed',
+        message: 'Challenge has already been completed and verified',
+      });
+    }
+
+    if (challenge.status === 'PENDING_VERIFICATION') {
+      return res.status(409).json({
+        success: false,
+        message: 'Proof photo has already been submitted and is pending verification',
       });
     }
 
@@ -257,10 +269,64 @@ export async function completeChallenge(req, res, next) {
       });
     }
 
-    // Mark the challenge complete first.
-    // This prevents a second completion from awarding points again.
+    // Require photo proof before awarding any EcoPoints
+    if (!proofImage || !parseBase64DataUrl(proofImage)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please upload a valid photo (JPG, PNG, or WEBP) of your completed activity for verification.',
+      });
+    }
+
+    const sanitizedNote = String(proofNote || '').trim().slice(0, 300);
+
+    // Run AI Vision verification using Google Gemini
+    const verification = await verifyChallengePhoto({
+      imageBase64: proofImage,
+      challengeTitle: challenge.title,
+      challengeDescription: challenge.description,
+      challengeCategory: challenge.category,
+      proofNote: sanitizedNote,
+    });
+
+    // Case 1: Gemini AI unavailable -> queue for review, award 0 points for now
+    if (verification.unavailable) {
+      challenge.status = 'PENDING_VERIFICATION';
+      challenge.proofImage = proofImage;
+      challenge.proofNote = sanitizedNote;
+      challenge.verificationStatus = 'PENDING_REVIEW';
+      challenge.verificationReason = verification.reason;
+      await challenge.save();
+
+      return res.status(202).json({
+        success: true,
+        pending: true,
+        message: verification.reason,
+        challenge,
+        pointsAwarded: 0,
+      });
+    }
+
+    // Case 2: Photo rejected by AI verification -> keep challenge AVAILABLE so student can retry
+    if (!verification.verified) {
+      challenge.verificationStatus = 'REJECTED';
+      challenge.verificationReason = verification.reason;
+      await challenge.save();
+
+      return res.status(400).json({
+        success: false,
+        verified: false,
+        message: verification.reason,
+        challenge,
+      });
+    }
+
+    // Case 3: Photo verified! Mark COMPLETED and award EcoPoints
     challenge.status = 'COMPLETED';
     challenge.completedAt = new Date();
+    challenge.proofImage = proofImage;
+    challenge.proofNote = sanitizedNote;
+    challenge.verificationStatus = 'VERIFIED';
+    challenge.verificationReason = verification.reason;
 
     await challenge.save();
 
@@ -272,8 +338,8 @@ export async function completeChallenge(req, res, next) {
       title: challenge.title,
       description: challenge.description,
       points: challenge.points,
-      verificationMethod: 'MANUAL',
-      verified: false,
+      verificationMethod: 'AI_VISION',
+      verified: true,
       timestamp: new Date(),
       metadata: {
         source: 'CHALLENGE',
@@ -281,6 +347,7 @@ export async function completeChallenge(req, res, next) {
         challengeCategory: challenge.category,
         estimatedCO2Reduction:
           challenge.estimatedCO2Reduction,
+        verificationReason: verification.reason,
       },
     });
 
@@ -292,7 +359,8 @@ export async function completeChallenge(req, res, next) {
 
     return res.json({
       success: true,
-      message: 'Challenge completed successfully',
+      verified: true,
+      message: `Activity photo verified! +${challenge.points} EcoPoints awarded.`,
       challenge,
       activity,
       pointsAwarded: challenge.points,

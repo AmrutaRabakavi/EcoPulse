@@ -157,13 +157,28 @@ const InitiativeFormModal = ({ isOpen, onClose, onSubmit, initialData, isEditing
     else if (form.description.trim().length > 2000) errs.description = 'Description must be ≤ 2000 characters';
     if (!form.location.trim()) errs.location = 'Location is required';
     if (!form.startDate) errs.startDate = 'Start date is required';
-    if (!form.endDate) errs.endDate = 'End date is required';
+    const now = new Date();
+    // Allow up to a 2-minute buffer for form fill time
+    const twoMinutesAgo = new Date(now.getTime() - 2 * 60 * 1000);
+
     if (form.startDate && form.endDate && new Date(form.endDate) < new Date(form.startDate)) {
-      errs.endDate = 'End date cannot be before start date';
+      errs.endDate = 'End date cannot be earlier than start date';
     }
-    if (form.registrationDeadline && form.endDate && new Date(form.registrationDeadline) > new Date(form.endDate)) {
-      errs.registrationDeadline = 'Joining deadline cannot be after event end date';
+
+    if (form.registrationDeadline) {
+      const deadlineDate = new Date(form.registrationDeadline);
+      if (deadlineDate < twoMinutesAgo) {
+        errs.registrationDeadline = 'Last date to join cannot be before today / present time';
+      } else if (form.endDate && deadlineDate > new Date(form.endDate)) {
+        errs.registrationDeadline = 'Joining deadline cannot be after event end date';
+      }
+    } else if (form.startDate && !isEditing) {
+      // If no custom deadline is provided, joining deadline defaults to start date
+      if (new Date(form.startDate) < twoMinutesAgo) {
+        errs.startDate = 'Event start date cannot be before today / present time';
+      }
     }
+
     const pts = Number(form.points);
     if (isNaN(pts) || pts < 0 || pts > 100) errs.points = 'Points must be 0–100';
     setErrors(errs);
@@ -291,6 +306,7 @@ const InitiativeFormModal = ({ isOpen, onClose, onSubmit, initialData, isEditing
               <input
                 type="datetime-local"
                 value={form.startDate}
+                min={!isEditing ? toDatetimeLocal(new Date()) : undefined}
                 onChange={(e) => setForm({ ...form, startDate: e.target.value })}
                 className={fieldClass('startDate')}
               />
@@ -301,6 +317,7 @@ const InitiativeFormModal = ({ isOpen, onClose, onSubmit, initialData, isEditing
               <input
                 type="datetime-local"
                 value={form.endDate}
+                min={form.startDate || (!isEditing ? toDatetimeLocal(new Date()) : undefined)}
                 onChange={(e) => setForm({ ...form, endDate: e.target.value })}
                 className={fieldClass('endDate')}
               />
@@ -319,6 +336,8 @@ const InitiativeFormModal = ({ isOpen, onClose, onSubmit, initialData, isEditing
             <input
               type="datetime-local"
               value={form.registrationDeadline}
+              min={toDatetimeLocal(new Date())}
+              max={form.endDate || undefined}
               onChange={(e) => setForm({ ...form, registrationDeadline: e.target.value })}
               className={fieldClass('registrationDeadline')}
             />

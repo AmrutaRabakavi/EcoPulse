@@ -16,7 +16,14 @@ import { PHOTO_HOTSPOTS } from './photoHotspotsData';
 
 export { PHOTO_HOTSPOTS };
 
-const RealCampusPhotoView = ({ hotspots = PHOTO_HOTSPOTS, selectedZone, onSelectZone }) => {
+const RealCampusPhotoView = ({
+  hotspots = PHOTO_HOTSPOTS,
+  selectedZone,
+  onSelectZone,
+  onEmptyBin,
+  emptyingId,
+  canEmpty = false,
+}) => {
   const [photoUrl, setPhotoUrl] = useState('/campus.webp');
   const [showLabels, setShowLabels] = useState(true);
   const [hoveredHotspot, setHoveredHotspot] = useState(null);
@@ -54,6 +61,13 @@ const RealCampusPhotoView = ({ hotspots = PHOTO_HOTSPOTS, selectedZone, onSelect
           const isSelected = selectedZone?.id === spot.id;
           const isHovered = hoveredHotspot?.id === spot.id;
           const Icon = spot.icon || Zap;
+          const fill = spot.fillLevel ?? 28;
+          const fillPillClass =
+            fill >= 75
+              ? 'bg-rose-500 text-white'
+              : fill >= 40
+              ? 'bg-amber-400 text-slate-950'
+              : 'bg-emerald-500 text-slate-950';
 
           return (
             <div
@@ -67,7 +81,11 @@ const RealCampusPhotoView = ({ hotspots = PHOTO_HOTSPOTS, selectedZone, onSelect
               {/* Pulsing Beacon Halo */}
               <div
                 className={`absolute inset-0 rounded-full animate-ping opacity-75 ${
-                  isSelected ? 'bg-emerald-400 scale-150' : 'bg-sky-400'
+                  fill >= 75
+                    ? 'bg-rose-500 scale-150'
+                    : isSelected
+                    ? 'bg-emerald-400 scale-150'
+                    : 'bg-sky-400'
                 }`}
               />
 
@@ -79,24 +97,29 @@ const RealCampusPhotoView = ({ hotspots = PHOTO_HOTSPOTS, selectedZone, onSelect
                 className={`relative p-2 rounded-2xl shadow-xl transition-all duration-300 flex items-center justify-center border-2 ${
                   isSelected
                     ? 'bg-emerald-500 border-white text-slate-950 scale-125 ring-4 ring-emerald-500/40'
+                    : fill >= 75
+                    ? 'bg-rose-950/90 border-rose-400 text-rose-300 hover:scale-115 hover:bg-rose-600 hover:text-white'
                     : 'bg-slate-900/90 border-emerald-400 text-emerald-400 hover:scale-115 hover:bg-emerald-600 hover:text-white'
                 }`}
-                title={spot.name}
+                title={`${spot.name} (${fill}% Full)`}
               >
                 <Icon className="w-4 h-4" />
               </button>
 
-              {/* Pin Label Card (Always shown or on hover) */}
+              {/* Pin Label Card with Live Fill % Badge */}
               {(showLabels || isHovered || isSelected) && (
                 <div
                   onClick={() => onSelectZone(spot)}
-                  className={`absolute top-full left-1/2 -translate-x-1/2 mt-2 px-2.5 py-1 rounded-xl text-[11px] font-bold whitespace-nowrap shadow-xl transition pointer-events-auto cursor-pointer border backdrop-blur-md ${
+                  className={`absolute top-full left-1/2 -translate-x-1/2 mt-2 px-2.5 py-1 rounded-xl text-[11px] font-bold whitespace-nowrap shadow-xl transition pointer-events-auto cursor-pointer border backdrop-blur-md flex items-center space-x-1.5 ${
                     isSelected
                       ? 'bg-emerald-500 text-slate-950 border-white ring-2 ring-emerald-400/50'
                       : 'bg-slate-900/90 text-white border-slate-700 hover:bg-slate-800'
                   }`}
                 >
                   <span>{spot.name}</span>
+                  <span className={`px-1.5 py-0.5 rounded-md text-[10px] font-extrabold ${fillPillClass}`}>
+                    {fill}%
+                  </span>
                 </div>
               )}
             </div>
@@ -147,6 +170,9 @@ const RealCampusPhotoView = ({ hotspots = PHOTO_HOTSPOTS, selectedZone, onSelect
               zone={selectedZone}
               onClose={() => onSelectZone(null)}
               onFocus={() => onSelectZone({ ...selectedZone })}
+              onEmptyBin={onEmptyBin}
+              emptying={emptyingId === (selectedZone.buildingId || selectedZone.id)}
+              canEmpty={canEmpty}
             />
           </div>
         )}

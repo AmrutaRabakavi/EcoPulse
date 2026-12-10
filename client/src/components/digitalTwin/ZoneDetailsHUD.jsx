@@ -11,12 +11,20 @@ import {
   ArrowRight,
   ShieldCheck,
   Compass,
+  RotateCcw,
 } from 'lucide-react';
 
-const ZoneDetailsHUD = ({ zone, onClose, onFocus }) => {
+const ZoneDetailsHUD = ({
+  zone,
+  onClose,
+  onFocus,
+  onEmptyBin,
+  emptying = false,
+  canEmpty = false,
+}) => {
   if (!zone) return null;
 
-  const fill = zone.fillLevel || 28;
+  const fill = zone.fillLevel ?? 28;
   const fillBadgeColor =
     fill >= 75
       ? 'bg-rose-500/20 text-rose-300 border-rose-500/30'
@@ -90,6 +98,22 @@ const ZoneDetailsHUD = ({ zone, onClose, onFocus }) => {
           <span>Open Bin</span>
           <ArrowRight className="w-4 h-4" />
         </Link>
+
+        {canEmpty && onEmptyBin && (
+          <button
+            disabled={emptying || fill === 0}
+            onClick={() => onEmptyBin(zone.buildingId || zone.id)}
+            className={`py-3 px-3 text-xs font-bold rounded-xl transition flex items-center space-x-1.5 ${
+              emptying || fill === 0
+                ? 'bg-slate-800/60 text-slate-500 cursor-not-allowed'
+                : 'bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/30'
+            }`}
+            title="Mark bin as emptied (reset to 0%)"
+          >
+            <RotateCcw className={`w-3.5 h-3.5 ${emptying ? 'animate-spin' : ''}`} />
+            <span>{emptying ? 'Resetting...' : 'Empty'}</span>
+          </button>
+        )}
 
         <button
           onClick={onFocus}

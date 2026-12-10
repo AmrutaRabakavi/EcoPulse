@@ -2,6 +2,7 @@ import express from 'express';
 import {
   getCampusBins,
   getBuildingTelemetry,
+  emptyBuildingBin,
   detectWaste,
   getDepositStatus,
   claimWastePoints,
@@ -16,7 +17,8 @@ router.get('/building-telemetry', getBuildingTelemetry);
 router.post('/detect-waste', detectWaste);
 router.get('/status/:identifier', getDepositStatus);
 
-// Protected route for students claiming points
+// Protected routes for students/admins
 router.post('/claim', protect, claimWastePoints);
+router.post('/empty/:buildingId', protect, emptyBuildingBin);
 
 export default router;

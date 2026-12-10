@@ -8,7 +8,7 @@ import {
   Clock,
   MapPin,
   RefreshCw,
-  QrCode,
+  KeyRound,
   ArrowRight,
   ShieldCheck,
   Zap,
@@ -175,10 +175,10 @@ const SmartBinKioskPage = () => {
             <span>IoT Smart Dustbin Telemetry Station</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900">
-            Smart Dustbin & QR Kiosk
+            Smart Dustbin
           </h1>
           <p className="text-sm text-slate-600 mt-1">
-            Simulates a campus smart bin: detects waste deposits in real time, displays single-use QR codes, and awards instant EcoPoints.
+            Simulates a campus smart bin: detects waste deposits in real time, generates single-use claim codes, and awards instant EcoPoints.
           </p>
         </div>
 
@@ -222,7 +222,7 @@ const SmartBinKioskPage = () => {
         </div>
       )}
 
-      {/* ── Main Kiosk Display Grid ───────────────────────────────────── */}
+      {/* ── Main Smart Bin Display Grid ───────────────────────────────────── */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         {/* Left Column: Interactive Smart Bin Hardware Simulator */}
         <div className="lg:col-span-6 bg-slate-900 text-white rounded-3xl p-6 sm:p-8 shadow-xl border border-slate-800 relative overflow-hidden flex flex-col justify-between">
@@ -281,7 +281,7 @@ const SmartBinKioskPage = () => {
               {kioskState === 'QR_ACTIVE' && (
                 <div className="inline-flex items-center space-x-2 px-4 py-1.5 bg-emerald-500/20 text-emerald-300 rounded-full text-xs font-bold border border-emerald-500/40">
                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                  <span>Waste Verified &bull; Single-Use QR Ready</span>
+                  <span>Waste Verified &bull; Claim Code Ready</span>
                 </div>
               )}
               {kioskState === 'IDLE' && (
@@ -335,25 +335,25 @@ const SmartBinKioskPage = () => {
                 {kioskState === 'DETECTING'
                   ? 'Sensor Scanning...'
                   : kioskState === 'QR_ACTIVE'
-                  ? 'Awaiting Student Scan'
+                  ? 'Awaiting Code Claim'
                   : `Throw In ${selectedCategoryObj.label}`}
               </span>
             </button>
           </div>
         </div>
 
-        {/* Right Column: Dynamic Screen Display (QR Code / Claimed / Expired) */}
+        {/* Right Column: Dynamic Screen Display (Claim Code / Claimed / Expired) */}
         <div className="lg:col-span-6 bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-xl flex flex-col items-center justify-center min-h-[520px] text-center">
           {kioskState === 'IDLE' && (
             <div className="space-y-4 max-w-sm">
               <div className="w-20 h-20 bg-slate-100 text-slate-400 rounded-3xl flex items-center justify-center mx-auto border border-slate-200">
-                <QrCode className="w-10 h-10" />
+                <KeyRound className="w-10 h-10" />
               </div>
               <h3 className="text-xl font-bold text-slate-800">
                 Smart Screen Standby
               </h3>
               <p className="text-sm text-slate-500">
-                When waste is thrown into the dustbin, the ultrasonic sensor triggers and a dynamic single-use QR code appears here for 60 seconds.
+                When waste is thrown into the dustbin, the ultrasonic sensor triggers and a single-use text claim code appears here (and on the OLED display) for 60 seconds.
               </p>
               <div className="p-4 bg-emerald-50 rounded-2xl border border-emerald-100 text-xs text-emerald-800 font-medium">
                 Tip: Click <strong>"Throw In Waste"</strong> on the left panel to test the live IoT detection workflow!
@@ -386,7 +386,7 @@ const SmartBinKioskPage = () => {
 
               <div className="max-w-sm mx-auto space-y-2">
                 <p className="text-xs text-slate-500">
-                  Open <strong>EcoPulse QR Scanner</strong> on your phone to scan, or test directly:
+                  Enter this code on <strong>Claim Code</strong>, or test directly below:
                 </p>
 
                 {/* 1-Click Test Claim Button for Evaluator */}
@@ -409,7 +409,7 @@ const SmartBinKioskPage = () => {
                   </button>
                 ) : (
                   <Link
-                    to={`/login?redirect=/qr-scan?code=${activeDeposit.depositCode}`}
+                    to={`/login?redirect=/claim-code?code=${activeDeposit.depositCode}`}
                     className="inline-block text-xs font-bold text-emerald-600 hover:underline"
                   >
                     Sign in to claim points on this browser &rarr;
@@ -417,10 +417,10 @@ const SmartBinKioskPage = () => {
                 )}
 
                 <Link
-                  to={`/qr-scan?code=${activeDeposit.depositCode}&token=${activeDeposit.token}`}
+                  to={`/claim-code?code=${activeDeposit.depositCode}&token=${activeDeposit.token}`}
                   className="block text-xs text-slate-500 hover:text-slate-800 underline"
                 >
-                  Open Dedicated Mobile Scanner View
+                  Open Claim Code Page
                 </Link>
               </div>
             </div>
@@ -455,7 +455,7 @@ const SmartBinKioskPage = () => {
                 <Clock className="w-10 h-10" />
               </div>
               <h3 className="text-xl font-bold text-slate-900">
-                QR Code Expired
+                Claim Code Expired
               </h3>
               <p className="text-sm text-slate-500">
                 The 60-second claim window has expired to prevent unauthorized re-use.

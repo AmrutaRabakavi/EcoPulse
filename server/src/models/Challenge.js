@@ -71,9 +71,34 @@ const challengeSchema = new mongoose.Schema(
 
     status: {
       type: String,
-      enum: ['AVAILABLE', 'COMPLETED', 'EXPIRED'],
+      enum: ['AVAILABLE', 'PENDING_VERIFICATION', 'COMPLETED', 'EXPIRED'],
       default: 'AVAILABLE',
       index: true,
+    },
+
+    proofImage: {
+      type: String,
+      default: null,
+    },
+
+    proofNote: {
+      type: String,
+      trim: true,
+      maxlength: 300,
+      default: '',
+    },
+
+    verificationStatus: {
+      type: String,
+      enum: ['NONE', 'VERIFIED', 'REJECTED', 'PENDING_REVIEW'],
+      default: 'NONE',
+    },
+
+    verificationReason: {
+      type: String,
+      trim: true,
+      maxlength: 500,
+      default: '',
     },
 
     generatedBy: {

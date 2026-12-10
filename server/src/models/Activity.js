@@ -40,7 +40,7 @@ const activitySchema = new mongoose.Schema(
     },
     verificationMethod: {
       type: String,
-      enum: ['QR', 'MANUAL', 'IOT', 'ADMIN', 'SEED'],
+      enum: ['QR', 'MANUAL', 'IOT', 'ADMIN', 'SEED', 'AI_VISION'],
       default: 'MANUAL',
     },
     verified: {
