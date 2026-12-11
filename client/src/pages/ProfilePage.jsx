@@ -10,7 +10,6 @@ import {
   Sparkles, 
   LogOut, 
   Calendar, 
-  ShieldCheck,
   CheckCircle2
 } from 'lucide-react';
 
@@ -81,7 +80,7 @@ const ProfilePage = () => {
       </div>
 
       {/* Metrics Row */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         {/* Eco-Points Balance */}
         <div className="bg-gradient-to-br from-emerald-50 to-teal-50 rounded-2xl p-6 border border-emerald-200">
           <div className="flex items-center justify-between text-emerald-800">
@@ -94,24 +93,20 @@ const ProfilePage = () => {
           <p className="text-xs text-emerald-700 mt-1 font-medium">Includes 50 welcome bonus points</p>
         </div>
 
-        {/* Security / Verification */}
-        <div className="bg-white rounded-2xl p-6 border border-slate-200">
-          <div className="flex items-center justify-between text-slate-500">
-            <span className="text-xs font-bold uppercase tracking-wider">Session Security</span>
-            <ShieldCheck className="w-5 h-5 text-emerald-600" />
-          </div>
-          <div className="mt-4 text-lg font-bold text-slate-900">JWT Verified</div>
-          <p className="text-xs text-slate-500 mt-1">Stateful Bearer token active</p>
-        </div>
-
         {/* Status */}
         <div className="bg-white rounded-2xl p-6 border border-slate-200">
           <div className="flex items-center justify-between text-slate-500">
             <span className="text-xs font-bold uppercase tracking-wider">Account Status</span>
             <CheckCircle2 className="w-5 h-5 text-emerald-600" />
           </div>
-          <div className="mt-4 text-lg font-bold text-slate-900">Active Student</div>
-          <p className="text-xs text-slate-500 mt-1">Ready for sustainability deeds</p>
+          <div className="mt-4 text-lg font-bold text-slate-900">
+            {user?.role === 'admin' ? 'Active Admin' : 'Active Student'}
+          </div>
+          <p className="text-xs text-slate-500 mt-1">
+            {user?.role === 'admin'
+              ? 'Ready to verify initiatives & challenges'
+              : 'Ready for sustainability deeds'}
+          </p>
         </div>
       </div>
 

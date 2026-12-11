@@ -85,24 +85,9 @@ const Campus3DPage = () => {
     }
   }, [buildingTelemetry]);
 
-  // Compute aggregate campus numbers from real hotspots
-  const totalSolarKw = (enrichedHotspots || [])
-    .reduce((acc, z) => acc + (z?.solarOutputKw || 0), 0)
-    .toFixed(1);
-  const avgEcoScore = enrichedHotspots?.length
-    ? Math.round(
-        enrichedHotspots.reduce((acc, z) => acc + (z?.ecoScore || 0), 0) /
-          enrichedHotspots.length
-      )
-    : 95;
-  const totalWaterSaved = (enrichedHotspots || []).reduce(
-    (acc, z) => acc + (z?.waterSavedLiters || 0),
-    0
-  );
-
   return (
     <div className="max-w-7xl mx-auto px-4 py-8 space-y-6">
-      {/* ── Top Header & Live Telemetry Summary ───────────────────────── */}
+      {/* ── Top Header ───────────────────────────────────────────────── */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
         <div>
           <div className="inline-flex items-center space-x-1.5 px-3 py-1 bg-emerald-100 text-emerald-800 rounded-full text-xs font-bold mb-2">
@@ -115,38 +100,6 @@ const Campus3DPage = () => {
           <p className="text-sm text-slate-600 mt-1 max-w-2xl">
             Live aerial photography of your college campus with IoT smart dustbin telemetry, fill levels, and instant points.
           </p>
-        </div>
-
-        {/* Aggregate Campus Metrics Pills */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-          <div className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm text-center">
-            <div className="flex items-center justify-center space-x-1 text-xs text-sky-600 font-bold mb-0.5">
-              <Zap className="w-3.5 h-3.5" />
-              <span>Solar Power</span>
-            </div>
-            <div className="text-lg font-extrabold text-slate-900">{totalSolarKw} kW</div>
-            <div className="text-[10px] text-slate-400">Live Campus Output</div>
-          </div>
-
-          <div className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm text-center">
-            <div className="flex items-center justify-center space-x-1 text-xs text-emerald-600 font-bold mb-0.5">
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>Campus Eco Score</span>
-            </div>
-            <div className="text-lg font-extrabold text-emerald-600">{avgEcoScore} / 100</div>
-            <div className="text-[10px] text-slate-400">Optimal Performance</div>
-          </div>
-
-          <div className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm text-center col-span-2 sm:col-span-1">
-            <div className="flex items-center justify-center space-x-1 text-xs text-cyan-600 font-bold mb-0.5">
-              <Droplets className="w-3.5 h-3.5" />
-              <span>Water Offset</span>
-            </div>
-            <div className="text-lg font-extrabold text-slate-900">
-              {totalWaterSaved.toLocaleString()} L
-            </div>
-            <div className="text-[10px] text-slate-400">Harvested &amp; Recycled</div>
-          </div>
         </div>
       </div>
 
