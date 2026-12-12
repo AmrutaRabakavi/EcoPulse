@@ -7,7 +7,7 @@ import {
   getDepositStatus,
   claimWastePoints,
 } from '../controllers/smartBinController.js';
-import { protect } from '../middleware/authMiddleware.js';
+import { protect, requireAdmin } from '../middleware/authMiddleware.js';
 
 const router = express.Router();
 
@@ -19,6 +19,6 @@ router.get('/status/:identifier', getDepositStatus);
 
 // Protected routes for students/admins
 router.post('/claim', protect, claimWastePoints);
-router.post('/empty/:buildingId', protect, emptyBuildingBin);
+router.post('/empty/:buildingId', protect, requireAdmin, emptyBuildingBin);
 
 export default router;

@@ -419,7 +419,7 @@ export async function getBuildingTelemetry(req, res) {
 /**
  * @desc    Mark a building's smart bins as emptied (resets fill level to 0%)
  * @route   POST /api/smart-bin/empty/:buildingId
- * @access  Private (Authenticated user)
+ * @access  Private (Admin only)
  */
 export async function emptyBuildingBin(req, res) {
   try {

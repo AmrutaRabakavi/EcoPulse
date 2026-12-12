@@ -14,7 +14,8 @@ import { getBuildingTelemetry, emptyBuildingBin } from '../api/smartBinApi';
 import { useAuth } from '../context/AuthContext';
 
 const Campus3DPage = () => {
-  const { isAuthenticated } = useAuth();
+  const { user } = useAuth();
+  const isAdmin = user?.role === 'admin';
   // Live IoT Smart Bin building telemetry
   const [buildingTelemetry, setBuildingTelemetry] = useState({});
   const [emptyingId, setEmptyingId] = useState(null);
@@ -41,6 +42,7 @@ const Campus3DPage = () => {
   }, []);
 
   const handleEmptyBin = async (buildingId) => {
+    if (!isAdmin) return;
     try {
       setEmptyingId(buildingId);
       await emptyBuildingBin(buildingId);
@@ -110,7 +112,7 @@ const Campus3DPage = () => {
         onSelectZone={(zone) => setSelectedZone(zone)}
         onEmptyBin={handleEmptyBin}
         emptyingId={emptyingId}
-        canEmpty={isAuthenticated}
+        canEmpty={isAdmin}
       />
 
       {/* ── Campus Zones Directory ─────────────────────────────────── */}
@@ -194,7 +196,7 @@ const Campus3DPage = () => {
                     <span>Open Bin</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </Link>
-                  {isAuthenticated && (
+                  {isAdmin && (
                     <button
                       disabled={emptyingId === (zone.buildingId || zone.id) || fill === 0}
                       onClick={(e) => {
